@@ -1,101 +1,62 @@
 package com.example.catatanmahasiswa.data
 
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.Flow
 
 /**
- * Repository pengelola data catatan & tugas kuliah mahasiswa (Single Source of Truth).
+ * CatatanRepository bertindak sebagai sumber data tunggal (Single Source of Truth).
+ * Mengelola data Room (Tabel 1: MataKuliah & Tabel 2: Catatan) dan DataStore (Preferensi).
  */
-class CatatanRepository {
-    // Data awal berupa contoh catatan & tugas kuliah mahasiswa
-    private val data = mutableListOf(
-        Catatan(
-            id = 1,
-            judul = "Tugas Project Jetpack Compose",
-            mataKuliah = "Pemrograman Mobile",
-            isi = "Membuat aplikasi Catatan Mahasiswa modern menggunakan MVI, StateFlow, dan Material 3.",
-            tenggatWaktu = "Besok, 23:59 WIB",
-            prioritas = Prioritas.TINGGI,
-            isSelesai = false
-        ),
-        Catatan(
-            id = 2,
-            judul = "Ringkasan Normalisasi Basis Data",
-            mataKuliah = "Basis Data",
-            isi = "Pelajari konsep 1NF, 2NF, 3NF, dan BCNF untuk persiapan Kuis Minggu Depan.",
-            tenggatWaktu = "Jumat, 14:00 WIB",
-            prioritas = Prioritas.SEDANG,
-            isSelesai = false
-        ),
-        Catatan(
-            id = 3,
-            judul = "Laporan Praktikum Neural Network",
-            mataKuliah = "Kecerdasan Buatan",
-            isi = "Analisis akurasi model Backpropagation dengan dataset MNIST.",
-            tenggatWaktu = "Senin Depan, 08:00 WIB",
-            prioritas = Prioritas.RENDAH,
-            isSelesai = true
-        )
-    )
+class CatatanRepository(
+    private val mataKuliahDao: MataKuliahDao,
+    private val catatanDao: CatatanDao,
+    private val pengaturan: PengaturanDataStore
+) {
+    val semuaMataKuliah: Flow<List<MataKuliah>> = mataKuliahDao.amatiSemua()
+    val semuaCatatanDenganMatkul: Flow<List<CatatanDenganMatkul>> = catatanDao.amatiSemuaDenganMatkul()
+    val namaPengguna: Flow<String> = pengaturan.namaPengguna
+    val tampilkanIsi: Flow<Boolean> = pengaturan.tampilkanIsi
 
-    private var idBerikutnya = 4
-    private val _catatan = MutableStateFlow<List<Catatan>>(emptyList())
-    val catatan: StateFlow<List<Catatan>> = _catatan.asStateFlow()
-
-    /**
-     * Memuat data awal catatan secara asinkron.
-     */
-    suspend fun muatAwal() {
-        delay(400)
-        _catatan.value = data.toList()
-    }
-
-    /**
-     * Menambahkan catatan atau tugas baru.
-     */
-    suspend fun tambah(
-        judul: String,
-        mataKuliah: String,
-        isi: String,
-        tenggatWaktu: String,
-        prioritas: Prioritas
-    ) {
-        delay(200)
-        data.add(
-            0,
-            Catatan(
-                id = idBerikutnya++,
-                judul = judul,
-                mataKuliah = mataKuliah,
-                isi = isi,
-                tenggatWaktu = tenggatWaktu,
-                prioritas = prioritas,
-                isSelesai = false
+    // Ops Mata Kuliah (Tabel 1)
+    suspend fun tambahMataKuliah(nama: String, dosen: String, ruangan: String, hariJam: String) {
+        mataKuliahDao.sisipkan(
+            MataKuliah(
+                namaMatkul = nama,
+                namaDosen = dosen,
+                ruangan = ruangan,
+                hariJam = hariJam
             )
         )
-        _catatan.value = data.toList()
     }
 
-    /**
-     * Mengubah status penyelesaian catatan.
-     */
-    fun toggleSelesai(id: Int) {
-        val index = data.indexOfFirst { it.id == id }
-        if (index != -1) {
-            val item = data[index]
-            data[index] = item.copy(isSelesai = !item.isSelesai)
-            _catatan.value = data.toList()
-        }
+    suspend fun hapusMataKuliah(id: Long) {
+        mataKuliahDao.hapusById(id)
     }
 
-    /**
-     * Menghapus catatan berdasarkan ID.
-     */
-    suspend fun hapus(id: Int) {
-        delay(150)
-        data.removeAll { it.id == id }
-        _catatan.value = data.toList()
+    // Ops Catatan (Tabel 2)
+    suspend fun tambahCatatan(mataKuliahId: Long, judul: String, isi: String) {
+        catatanDao.sisipkan(
+            Catatan(
+                mataKuliahId = mataKuliahId,
+                judul = judul,
+                isi = isi
+            )
+        )
+    }
+
+    suspend fun ubahCatatan(catatan: Catatan) {
+        catatanDao.perbarui(catatan)
+    }
+
+    suspend fun hapusCatatan(id: Long) {
+        catatanDao.hapusById(id)
+    }
+
+    // Ops DataStore
+    suspend fun simpanNama(nama: String) {
+        pengaturan.simpanNama(nama)
+    }
+
+    suspend fun simpanTampilkanIsi(tampilkan: Boolean) {
+        pengaturan.simpanTampilkanIsi(tampilkan)
     }
 }

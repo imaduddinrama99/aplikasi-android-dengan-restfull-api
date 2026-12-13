@@ -1,8 +1,7 @@
 package com.example.catatanmahasiswa.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,63 +10,51 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.catatanmahasiswa.data.Catatan
-import com.example.catatanmahasiswa.data.Prioritas
+import com.example.catatanmahasiswa.data.CatatanDenganMatkul
+import com.example.catatanmahasiswa.data.MataKuliah
 import com.example.catatanmahasiswa.ui.theme.CatatanMahasiswaTheme
 import com.example.catatanmahasiswa.ui.theme.IndigoPrimary
-import com.example.catatanmahasiswa.ui.theme.PriorityHighColor
-import com.example.catatanmahasiswa.ui.theme.PriorityLowColor
-import com.example.catatanmahasiswa.ui.theme.PriorityMediumColor
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-/**
- * Screen utama Catatan & Tugas Kuliah Mahasiswa.
- */
 @Composable
 fun CatatanScreen(viewModel: CatatanViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -79,363 +66,189 @@ fun CatatanContent(
     state: CatatanUiState,
     onEvent: (CatatanEvent) -> Unit
 ) {
-    Scaffold(
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { onEvent(CatatanEvent.ToggleDialogInput) },
-                icon = { Icon(Icons.Default.Add, contentDescription = "Tambah Catatan") },
-                text = { Text("Catatan Baru", fontWeight = FontWeight.Bold) },
-                containerColor = IndigoPrimary,
-                contentColor = Color.White
-            )
-        }
-    ) { innerPadding ->
-        Surface(
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            color = MaterialTheme.colorScheme.background
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                // Header Dashboard Mahasiswa
-                HeaderMahasiswa(
-                    jumlahAktif = state.jumlahAktif,
-                    jumlahSelesai = state.jumlahSelesai
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Search Bar
-                PencarianBar(
-                    query = state.searchQuery,
-                    onQueryChange = { onEvent(CatatanEvent.PencarianBerubah(it)) }
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Filter Kategori/Mata Kuliah Chips
-                FilterKategoriChips(
-                    daftarKategori = state.daftarMataKuliah,
-                    kategoriDipilih = state.kategoriDipilih,
-                    onKategoriSelect = { onEvent(CatatanEvent.KategoriPilihan(it)) }
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Pesan Notifikasi Sukses/Error
-                AnimatedVisibility(visible = state.pesan != null) {
-                    state.pesan?.let { msg ->
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 8.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(IndigoPrimary.copy(alpha = 0.15f))
-                                .padding(12.dp)
-                        ) {
-                            Text(
-                                text = msg,
-                                color = IndigoPrimary,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-
-                // Konten Utama (Indikator Memuat / Kosong / Daftar Catatan)
-                when {
-                    state.sedangMemuat -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = IndigoPrimary)
-                        }
-                    }
-
-                    state.daftarTersaring.isEmpty() -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("🎓", fontSize = 48.sp)
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = if (state.searchQuery.isNotBlank()) "Tidak ada catatan yang sesuai pencarian" else "Belum ada catatan kuliah.",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 14.sp
-                                )
-                            }
-                        }
-                    }
-
-                    else -> {
-                        LazyColumn(
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            items(
-                                items = state.daftarTersaring,
-                                key = { it.id }
-                            ) { catatan ->
-                                CatatanItemCard(
-                                    catatan = catatan,
-                                    onToggleSelesai = { onEvent(CatatanEvent.ToggleSelesai(catatan.id)) },
-                                    onHapus = { onEvent(CatatanEvent.Hapus(catatan.id)) }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Dialog Tambah Catatan Baru
-        if (state.showDialogInput) {
-            DialogTambahCatatan(
-                state = state,
-                onEvent = onEvent
-            )
-        }
-    }
-}
-
-/**
- * Header Dashboard dengan statistik singkat tugas aktif & selesai.
- */
-@Composable
-private fun HeaderMahasiswa(jumlahAktif: Int, jumlahSelesai: Int) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+            // Header Utama
+            val namaSapaan = if (state.namaMahasiswaTersimpan.isNotBlank()) state.namaMahasiswaTersimpan else "Mahasiswa"
             Text(
-                text = "Catatan & Tugas Mahasiswa 🎓",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                text = "Catatan Kuliah - $namaSapaan",
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onBackground
             )
-            Text(
-                text = "Kelola jadwal kuliah, tugas, dan catatan dengan mudah.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatChip(label = "$jumlahAktif Tugas Aktif", color = PriorityHighColor)
-                StatChip(label = "$jumlahSelesai Selesai", color = PriorityLowColor)
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatChip(label: String, color: Color) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(color.copy(alpha = 0.2f))
-            .padding(horizontal = 10.dp, vertical = 4.dp)
-    ) {
-        Text(
-            text = label,
-            color = color,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
-}
-
-/**
- * Search Bar Komposable.
- */
-@Composable
-private fun PencarianBar(
-    query: String,
-    onQueryChange: (String) -> Unit
-) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = { Text("Cari tugas, matkul, atau catatan...") },
-        leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cari") },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Default.Clear, contentDescription = "Hapus teks")
-                }
-            }
-        },
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        shape = RoundedCornerShape(12.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-            focusedBorderColor = IndigoPrimary
-        )
-    )
-}
-
-/**
- * Horizontal Scrollable Filter Chips untuk Kategori / Mata Kuliah.
- */
-@Composable
-private fun FilterKategoriChips(
-    daftarKategori: List<String>,
-    kategoriDipilih: String,
-    onKategoriSelect: (String) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        daftarKategori.forEach { kat ->
-            val isSelected = kat == kategoriDipilih
-            FilterChip(
-                selected = isSelected,
-                onClick = { onKategoriSelect(kat) },
-                label = { Text(kat) },
-                shape = RoundedCornerShape(50),
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = IndigoPrimary,
-                    selectedLabelColor = Color.White
-                )
-            )
-        }
-    }
-}
-
-/**
- * Card Item Catatan / Tugas Kuliah Mahasiswa.
- */
-@Composable
-private fun CatatanItemCard(
-    catatan: Catatan,
-    onToggleSelesai: () -> Unit,
-    onHapus: () -> Unit
-) {
-    val priorityColor = when (catatan.prioritas) {
-        Prioritas.TINGGI -> PriorityHighColor
-        Prioritas.SEDANG -> PriorityMediumColor
-        Prioritas.RENDAH -> PriorityLowColor
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (catatan.isSelesai) {
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
-            } else {
-                MaterialTheme.colorScheme.surface
-            }
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .padding(12.dp)
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.Top
-        ) {
-            Checkbox(
-                checked = catatan.isSelesai,
-                onCheckedChange = { onToggleSelesai() },
-                colors = CheckboxDefaults.colors(checkedColor = IndigoPrimary)
-            )
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                // Header Chip: Mata Kuliah & Prioritas
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    // Badge Mata Kuliah
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(IndigoPrimary.copy(alpha = 0.2f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = "📚 ${catatan.mataKuliah}",
-                            color = IndigoPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    // Badge Prioritas
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(priorityColor.copy(alpha = 0.2f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = catatan.prioritas.label,
-                            color = priorityColor,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Judul Catatan
-                Text(
-                    text = catatan.judul,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        textDecoration = if (catatan.isSelesai) TextDecoration.LineThrough else TextDecoration.None
-                    ),
-                    color = if (catatan.isSelesai) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                // Deskripsi Catatan
-                if (catatan.isi.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = catatan.isi,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
+            // Tab Navigation (3 Tab)
+            val tabs = listOf("Catatan", "Mata Kuliah", "Pengaturan")
+            TabRow(selectedTabIndex = state.tabAktif) {
+                tabs.forEachIndexed { index, title ->
+                    Tab(
+                        selected = state.tabAktif == index,
+                        onClick = { onEvent(CatatanEvent.GantiTab(index)) },
+                        text = { Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
                     )
                 }
+            }
 
-                // Tenggat Waktu (Deadline)
-                if (catatan.tenggatWaktu.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(6.dp))
+            // Pesan Notifikasi Notifikasi/Pesan Feedback
+            state.pesan?.let { msg ->
+                val gagal = msg.contains("kosong", ignoreCase = true) || msg.contains("Pilih", ignoreCase = true)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            if (gagal) MaterialTheme.colorScheme.error.copy(alpha = 0.15f)
+                            else IndigoPrimary.copy(alpha = 0.15f)
+                        )
+                        .padding(12.dp)
+                ) {
                     Text(
-                        text = "🕒 Deadline: ${catatan.tenggatWaktu}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (catatan.prioritas == Prioritas.TINGGI && !catatan.isSelesai) PriorityHighColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = msg,
+                        color = if (gagal) MaterialTheme.colorScheme.error else IndigoPrimary,
                         fontWeight = FontWeight.Medium
                     )
                 }
             }
 
-            IconButton(onClick = onHapus) {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = "Hapus",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+            // Konten Sesuai Tab Yang Dipilih
+            when (state.tabAktif) {
+                0 -> TabCatatan(state = state, onEvent = onEvent)
+                1 -> TabMataKuliah(state = state, onEvent = onEvent)
+                2 -> TabPengaturan(state = state, onEvent = onEvent)
+            }
+        }
+    }
+}
+
+/**
+ * Tab 0: Manajemen Catatan (Tabel 2 - catatan)
+ */
+@Composable
+private fun TabCatatan(
+    state: CatatanUiState,
+    onEvent: (CatatanEvent) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            text = if (state.sedangMengeditCatatan) "Edit Catatan" else "+ Tambah Catatan Baru",
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+        )
+
+        if (state.daftarMataKuliah.isEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text("Belum Ada Mata Kuliah", fontWeight = FontWeight.Bold)
+                    Text("Silakan tambahkan Mata Kuliah terlebih dahulu di Tab 'Mata Kuliah'.", fontSize = 13.sp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(onClick = { onEvent(CatatanEvent.GantiTab(1)) }) {
+                        Text("Buka Tab Mata Kuliah")
+                    }
+                }
+            }
+        } else {
+            // Dropdown Selector Mata Kuliah
+            var expanded by remember { mutableStateOf(false) }
+            val matkulTerpilih = state.daftarMataKuliah.find { it.id == state.matkulIdInput }
+
+            Box {
+                OutlinedTextField(
+                    value = matkulTerpilih?.namaMatkul ?: "Pilih Mata Kuliah...",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Mata Kuliah *") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { expanded = true },
+                    enabled = false,
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                        disabledBorderColor = MaterialTheme.colorScheme.outline,
+                        disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clickable { expanded = true }
+                )
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    state.daftarMataKuliah.forEach { mk ->
+                        DropdownMenuItem(
+                            text = { Text("${mk.namaMatkul} (${mk.namaDosen})") },
+                            onClick = {
+                                onEvent(CatatanEvent.MataKuliahDipilih(mk.id))
+                                expanded = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = state.judulCatatanInput,
+                onValueChange = { onEvent(CatatanEvent.JudulCatatanBerubah(it)) },
+                label = { Text("Judul Catatan *") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            OutlinedTextField(
+                value = state.isiCatatanInput,
+                onValueChange = { onEvent(CatatanEvent.IsiCatatanBerubah(it)) },
+                label = { Text("Isi Catatan") },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { onEvent(CatatanEvent.SimpanCatatan) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(if (state.sedangMengeditCatatan) "Perbarui Catatan" else "Simpan Catatan", fontWeight = FontWeight.Bold)
+                }
+                if (state.sedangMengeditCatatan) {
+                    TextButton(onClick = { onEvent(CatatanEvent.BatalUbahCatatan) }) {
+                        Text("Batal")
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider()
+
+        Text(
+            text = "Daftar Catatan (${state.daftarCatatan.size})",
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+        )
+
+        when {
+            state.sedangMemuat -> CircularProgressIndicator()
+            state.daftarCatatan.isEmpty() -> Text(
+                text = "Belum ada catatan kuliah tersimpan di Room Database.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            else -> state.daftarCatatan.forEach { item ->
+                KartuCatatanItem(
+                    item = item,
+                    tampilkanIsi = state.tampilkanIsi,
+                    onEvent = onEvent
                 )
             }
         }
@@ -443,141 +256,291 @@ private fun CatatanItemCard(
 }
 
 /**
- * Dialog Input untuk menambah catatan baru.
+ * Tab 1: Manajemen Mata Kuliah (Tabel 1 - mata_kuliah)
  */
 @Composable
-private fun DialogTambahCatatan(
+private fun TabMataKuliah(
     state: CatatanUiState,
     onEvent: (CatatanEvent) -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = { onEvent(CatatanEvent.ToggleDialogInput) },
-        title = {
-            Text(
-                text = "Tambah Catatan / Tugas",
-                fontWeight = FontWeight.Bold
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("+ Tambah Mata Kuliah Baru", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+
+        OutlinedTextField(
+            value = state.namaMatkulInput,
+            onValueChange = { onEvent(CatatanEvent.NamaMatkulBerubah(it)) },
+            label = { Text("Nama Mata Kuliah * (misal: Pemrograman Mobile)") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+
+        OutlinedTextField(
+            value = state.dosenInput,
+            onValueChange = { onEvent(CatatanEvent.DosenBerubah(it)) },
+            label = { Text("Nama Dosen Pengampu") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = state.ruanganInput,
+                onValueChange = { onEvent(CatatanEvent.RuanganBerubah(it)) },
+                label = { Text("Ruangan (misal: Lab 3)") },
+                modifier = Modifier.weight(1f),
+                singleLine = true
             )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Input Judul
-                OutlinedTextField(
-                    value = state.judulInput,
-                    onValueChange = { onEvent(CatatanEvent.JudulBerubah(it)) },
-                    label = { Text("Nama Tugas / Judul *") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
+            OutlinedTextField(
+                value = state.hariJamInput,
+                onValueChange = { onEvent(CatatanEvent.HariJamBerubah(it)) },
+                label = { Text("Jadwal (misal: Senin 08:00)") },
+                modifier = Modifier.weight(1f),
+                singleLine = true
+            )
+        }
 
-                // Input Mata Kuliah
-                OutlinedTextField(
-                    value = state.mataKuliahInput,
-                    onValueChange = { onEvent(CatatanEvent.MataKuliahBerubah(it)) },
-                    label = { Text("Mata Kuliah (misal: Pemrograman Mobile)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
+        Button(
+            onClick = { onEvent(CatatanEvent.SimpanMataKuliah) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Simpan Mata Kuliah (Tabel 1)", fontWeight = FontWeight.Bold)
+        }
 
-                // Input Deskripsi
-                OutlinedTextField(
-                    value = state.isiInput,
-                    onValueChange = { onEvent(CatatanEvent.IsiBerubah(it)) },
-                    label = { Text("Deskripsi / Catatan Tambahan") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2
-                )
+        HorizontalDivider()
 
-                // Input Tenggat Waktu
-                OutlinedTextField(
-                    value = state.tenggatInput,
-                    onValueChange = { onEvent(CatatanEvent.TenggatBerubah(it)) },
-                    label = { Text("Tenggat Waktu (misal: Besok 23:59)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
+        Text(
+            text = "Daftar Mata Kuliah (${state.daftarMataKuliah.size})",
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+        )
 
-                // Selector Prioritas
-                Text(
-                    text = "Prioritas Tugas:",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(
+        if (state.daftarMataKuliah.isEmpty()) {
+            Text("Belum ada mata kuliah tersimpan.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            state.daftarMataKuliah.forEach { mk ->
+                Card(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    shape = RoundedCornerShape(12.dp)
                 ) {
-                    Prioritas.entries.forEach { prio ->
-                        val isSelected = state.prioritasInput == prio
-                        val color = when (prio) {
-                            Prioritas.TINGGI -> PriorityHighColor
-                            Prioritas.SEDANG -> PriorityMediumColor
-                            Prioritas.RENDAH -> PriorityLowColor
+                    Row(
+                        modifier = Modifier
+                            .padding(12.dp)
+                            .fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("${mk.namaMatkul}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            if (mk.namaDosen.isNotBlank()) Text("Dosen: ${mk.namaDosen}", fontSize = 13.sp)
+                            val infoLokasi = listOfNotNull(
+                                mk.ruangan.ifBlank { null }?.let { "$it" },
+                                mk.hariJam.ifBlank { null }?.let { "$it" }
+                            ).joinToString("  •  ")
+                            if (infoLokasi.isNotBlank()) {
+                                Text(infoLokasi, fontSize = 12.sp, color = IndigoPrimary)
+                            }
                         }
-
-                        Button(
-                            onClick = { onEvent(CatatanEvent.PrioritasBerubah(prio)) },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isSelected) color else color.copy(alpha = 0.15f),
-                                contentColor = if (isSelected) Color.White else color
-                            ),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(prio.label, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        TextButton(onClick = { onEvent(CatatanEvent.HapusMataKuliah(mk.id)) }) {
+                            Text("Hapus", color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onEvent(CatatanEvent.Simpan) },
-                colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
-            ) {
-                Text("Simpan Catatan", fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { onEvent(CatatanEvent.ToggleDialogInput) }) {
-                Text("Batal")
-            }
         }
-    )
+    }
 }
 
 /**
- * Preview UI Catatan Mahasiswa Modern.
+ * Tab 2: Pengaturan Preferensi DataStore
  */
-@Preview(showBackground = true, backgroundColor = 0xFF0B0F19, name = "Catatan Mahasiswa Preview")
 @Composable
-private fun CatatanMahasiswaPreview() {
-    CatatanMahasiswaTheme {
-        CatatanContent(
-            state = CatatanUiState(
-                sedangMemuat = false,
-                daftar = listOf(
-                    Catatan(
-                        id = 1,
-                        judul = "Tugas Project Jetpack Compose",
-                        mataKuliah = "Pemrograman Mobile",
-                        isi = "Membuat aplikasi Catatan Mahasiswa modern menggunakan MVI & Material 3.",
-                        tenggatWaktu = "Besok, 23:59 WIB",
-                        prioritas = Prioritas.TINGGI,
-                        isSelesai = false
-                    ),
-                    Catatan(
-                        id = 2,
-                        judul = "Ringkasan Normalisasi Basis Data",
-                        mataKuliah = "Basis Data",
-                        isi = "Pelajari konsep 1NF, 2NF, 3NF, dan BCNF.",
-                        tenggatWaktu = "Jumat, 14:00 WIB",
-                        prioritas = Prioritas.SEDANG,
-                        isSelesai = false
-                    )
+private fun TabPengaturan(
+    state: CatatanUiState,
+    onEvent: (CatatanEvent) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Pengaturan DataStore", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+
+            val nama = state.namaMahasiswaTersimpan.ifBlank { "Belum diatur" }
+            Text("Nama Mahasiswa Tersimpan: $nama", fontWeight = FontWeight.SemiBold)
+
+            OutlinedTextField(
+                value = state.namaMahasiswaInput,
+                onValueChange = { onEvent(CatatanEvent.NamaMahasiswaBerubah(it)) },
+                label = { Text("Nama Mahasiswa") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            Button(
+                onClick = { onEvent(CatatanEvent.SimpanNamaMahasiswa) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Simpan Nama di DataStore", fontWeight = FontWeight.Bold)
+            }
+
+            HorizontalDivider()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Tampilkan isi catatan di daftar", modifier = Modifier.weight(1f))
+                Switch(
+                    checked = state.tampilkanIsi,
+                    onCheckedChange = { onEvent(CatatanEvent.TampilkanIsiBerubah(it)) }
                 )
-            ),
-            onEvent = {}
-        )
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "ℹ️ Catatan: Nama Mahasiswa dan saklar saklar tampilan disimpan di DataStore, sedangkan Mata Kuliah & Catatan disimpan di Room Database.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
+
+/**
+ * Kartu Item Catatan
+ */
+@Composable
+private fun KartuCatatanItem(
+    item: CatatanDenganMatkul,
+    tampilkanIsi: Boolean,
+    onEvent: (CatatanEvent) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            // Header Matkul Tag
+            item.mataKuliah?.let { mk ->
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(IndigoPrimary.copy(alpha = 0.2f))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = "${mk.namaMatkul}" + if (mk.namaDosen.isNotBlank()) " (${mk.namaDosen})" else "",
+                        color = IndigoPrimary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+
+            Text(item.catatan.judul, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+
+            Text(
+                formatWaktu(item.catatan.dibuatPada),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            if (tampilkanIsi && item.catatan.isi.isNotBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(item.catatan.isi, style = MaterialTheme.typography.bodyMedium)
+            }
+
+            Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { onEvent(CatatanEvent.MulaiUbahCatatan(item)) }) {
+                    Text("Ubah")
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+                TextButton(onClick = { onEvent(CatatanEvent.HapusCatatan(item.catatan.id)) }) {
+                    Text("Hapus", color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    }
+}
+
+private fun formatWaktu(epochMillis: Long): String {
+    val pemformat = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID"))
+    return pemformat.format(Date(epochMillis))
+}
+
+// =====================================================================
+// PREVIEW
+// =====================================================================
+
+// ---------- Data contoh untuk preview ----------
+
+private val contohMatkul = listOf(
+    MataKuliah(id = 1, namaMatkul = "Pemrograman Mobile", namaDosen = "Pak fauzan", ruangan = "Lab 3", hariJam = "Senin 08:00"),
+    MataKuliah(id = 2, namaMatkul = "Basis Data", namaDosen = "Bu ika", ruangan = "R. 204", hariJam = "Selasa 10:00"),
+    MataKuliah(id = 3, namaMatkul = "Kecerdasan Buatan", namaDosen = "bu ade", ruangan = "305", hariJam = "7;50")
+)
+
+private val contohCatatan = listOf(
+    CatatanDenganMatkul(
+        catatan = Catatan(
+            id = 1,
+            mataKuliahId = 1,
+            judul = "Room dengan 2 tabel",
+            isi = "Membuat entity mata_kuliah dan catatan, lalu DAO dan Database.",
+            dibuatPada = 1_764_000_000_000
+        ),
+        mataKuliah = contohMatkul[0]
+    ),
+    CatatanDenganMatkul(
+        catatan = Catatan(
+            id = 2,
+            mataKuliahId = 2,
+            judul = "Normalisasi 1NF sampai BCNF",
+            isi = "Persiapan kuis minggu depan.",
+            dibuatPada = 1_764_100_000_000
+        ),
+        mataKuliah = contohMatkul[1]
+    ),
+    CatatanDenganMatkul(
+        catatan = Catatan(
+            id = 3,
+            mataKuliahId = 3,
+            judul = "Catatan tanpa isi",
+            isi = "",
+            dibuatPada = 1_764_200_000_000
+        ),
+        mataKuliah = contohMatkul[2]
+    )
+)
+
+private fun stateContoh() = CatatanUiState(
+    sedangMemuat = false,
+    namaMahasiswaTersimpan = "Imaduddin",
+    namaMahasiswaInput = "Imaduddin",
+    daftarMataKuliah = contohMatkul,
+    daftarCatatan = contohCatatan,
+    matkulIdInput = 1L
+)
+
+@Composable
+private fun Pratinjau(state: CatatanUiState) {
+    CatatanMahasiswaTheme {
+        CatatanContent(state = state, onEvent = {})
+    }
+}
+
+@Preview(name = "1 Catatan - ada data", showBackground = true, widthDp = 360, heightDp = 780)
+@Composable
+fun PreviewCatatanAdaData() = Pratinjau(stateContoh())
+
+@Preview(name = "2 Mata Kuliah", showBackground = true, widthDp = 360, heightDp = 780)
+@Composable
+fun PreviewMataKuliah() =
+    Pratinjau(stateContoh().copy(tabAktif = 1))
+
+@Preview(name = "3 Pengaturan", showBackground = true, widthDp = 360, heightDp = 780)
+@Composable
+fun PreviewPengaturan() =
+    Pratinjau(stateContoh().copy(tabAktif = 2))

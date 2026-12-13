@@ -28,3 +28,10 @@ fun CatatanMahasiswaTheme(
         content = content
     )
 }
+
+@Composable
+fun CatatanKuliahTheme(
+    content: @Composable () -> Unit
+) {
+    CatatanMahasiswaTheme(content = content)
+}

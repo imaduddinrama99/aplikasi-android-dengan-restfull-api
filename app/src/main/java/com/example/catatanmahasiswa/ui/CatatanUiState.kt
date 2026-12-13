@@ -1,46 +1,35 @@
 package com.example.catatanmahasiswa.ui
 
-import com.example.catatanmahasiswa.data.Catatan
-import com.example.catatanmahasiswa.data.Prioritas
+import com.example.catatanmahasiswa.data.CatatanDenganMatkul
+import com.example.catatanmahasiswa.data.MataKuliah
 
 /**
- * State UI lengkap untuk layar Catatan & Tugas Mahasiswa.
+ * State UI untuk 2 Tabel Room Database (MataKuliah & Catatan) dan DataStore.
  */
 data class CatatanUiState(
-    val daftar: List<Catatan> = emptyList(),
-    val searchQuery: String = "",
-    val kategoriDipilih: String = "Semua",
-    val judulInput: String = "",
-    val mataKuliahInput: String = "",
-    val isiInput: String = "",
-    val tenggatInput: String = "",
-    val prioritasInput: Prioritas = Prioritas.SEDANG,
-    val showDialogInput: Boolean = false,
+    val tabAktif: Int = 0, // 0 = Catatan, 1 = Mata Kuliah, 2 = Pengaturan
+    val daftarCatatan: List<CatatanDenganMatkul> = emptyList(),
+    val daftarMataKuliah: List<MataKuliah> = emptyList(),
+
+    // Input Form Catatan (Tabel 2)
+    val matkulIdInput: Long = 0L,
+    val judulCatatanInput: String = "",
+    val isiCatatanInput: String = "",
+    val catatanDiedit: CatatanDenganMatkul? = null,
+
+    // Input Form Mata Kuliah (Tabel 1)
+    val namaMatkulInput: String = "",
+    val dosenInput: String = "",
+    val ruanganInput: String = "",
+    val hariJamInput: String = "",
+
+    // Input DataStore
+    val namaMahasiswaInput: String = "",
+    val namaMahasiswaTersimpan: String = "",
+    val tampilkanIsi: Boolean = true,
+
     val sedangMemuat: Boolean = true,
     val pesan: String? = null
 ) {
-    /**
-     * Mengembalikan daftar catatan yang disaring berdasarkan query pencarian dan kategori/matkul.
-     */
-    val daftarTersaring: List<Catatan>
-        get() = daftar.filter { item ->
-            val matchQuery = item.judul.contains(searchQuery, ignoreCase = true) ||
-                    item.mataKuliah.contains(searchQuery, ignoreCase = true) ||
-                    item.isi.contains(searchQuery, ignoreCase = true)
-
-            val matchKategori = when (kategoriDipilih) {
-                "Semua" -> true
-                "Selesai" -> item.isSelesai
-                "Belum Selesai" -> !item.isSelesai
-                else -> item.mataKuliah.equals(kategoriDipilih, ignoreCase = true)
-            }
-
-            matchQuery && matchKategori
-        }
-
-    val jumlahAktif: Int get() = daftar.count { !it.isSelesai }
-    val jumlahSelesai: Int get() = daftar.count { it.isSelesai }
-    val daftarMataKuliah: List<String>
-        get() = listOf("Semua", "Belum Selesai", "Selesai") +
-                daftar.map { it.mataKuliah }.distinct().filter { it.isNotBlank() }
+    val sedangMengeditCatatan: Boolean get() = catatanDiedit != null
 }
