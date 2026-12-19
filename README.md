@@ -1,3 +1,2 @@
 ﻿# pencatatan-tugas-kuliah
 # pencatatan-tugas-kuliah
-![Uploading image.png…]()
