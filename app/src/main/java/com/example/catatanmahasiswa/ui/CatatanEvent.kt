@@ -3,9 +3,12 @@ package com.example.catatanmahasiswa.ui
 import com.example.catatanmahasiswa.data.CatatanDenganMatkul
 
 /**
- * Event MVI untuk antarmuka Catatan Mahasiswa 2 Tabel + DataStore.
+ * Event MVI untuk antarmuka Catatan Mahasiswa 2 Tabel + DataStore + Rest API Supabase.
  */
 sealed interface CatatanEvent {
+    // Sync API Event
+    data object SinkronApi : CatatanEvent
+
     // Tab Navigation
     data class GantiTab(val index: Int) : CatatanEvent
 

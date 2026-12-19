@@ -3,6 +3,7 @@ package com.example.catatanmahasiswa.data
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
@@ -17,8 +18,11 @@ interface CatatanDao {
     @Query("SELECT * FROM catatan ORDER BY dibuat_pada DESC")
     fun amatiSemuaDenganMatkul(): Flow<List<CatatanDenganMatkul>>
 
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun sisipkan(catatan: Catatan): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun sisipkanSemua(list: List<Catatan>)
 
     @Update
     suspend fun perbarui(catatan: Catatan)
@@ -28,4 +32,10 @@ interface CatatanDao {
 
     @Query("DELETE FROM catatan WHERE id = :id")
     suspend fun hapusById(id: Long)
+
+    @Query("DELETE FROM catatan WHERE id NOT IN (:ids)")
+    suspend fun hapusKecuali(ids: List<Long>)
+
+    @Query("DELETE FROM catatan")
+    suspend fun hapusSemua()
 }

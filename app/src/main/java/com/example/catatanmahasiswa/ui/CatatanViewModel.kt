@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * ViewModel untuk mengelola logika bisnis 2 Tabel Room Database dan DataStore.
+ * ViewModel untuk mengelola logika bisnis 2 Tabel Room Database, DataStore, dan RESTful API Supabase.
  */
 class CatatanViewModel(application: Application) : AndroidViewModel(application) {
     private val db = CatatanDatabase.getInstance(application)
@@ -30,6 +30,7 @@ class CatatanViewModel(application: Application) : AndroidViewModel(application)
     private var namaInputDisiapkan = false
 
     init {
+        // Observasi database & datastore lokal
         viewModelScope.launch {
             combine(
                 repository.semuaCatatanDenganMatkul,
@@ -59,10 +60,14 @@ class CatatanViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
         }
+
+        // Sinkronisasi otomatis saat ViewModel diinisialisasi
+        sinkronApi()
     }
 
     fun onEvent(event: CatatanEvent) {
         when (event) {
+            CatatanEvent.SinkronApi -> sinkronApi()
             is CatatanEvent.GantiTab -> _uiState.update { it.copy(tabAktif = event.index, pesan = null) }
 
             // Events Catatan
@@ -99,6 +104,22 @@ class CatatanViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun sinkronApi() {
+        _uiState.update { it.copy(sedangMemuat = true, pesan = null) }
+        viewModelScope.launch {
+            val result = repository.sinkronisasiPenuh()
+            _uiState.update { state ->
+                state.copy(
+                    sedangMemuat = false,
+                    pesan = result.fold(
+                        onSuccess = { "Sinkronisasi Supabase API berhasil" },
+                        onFailure = { it.message ?: "Gagal terhubung ke API" }
+                    )
+                )
+            }
+        }
+    }
+
     private fun simpanCatatan() {
         val st = _uiState.value
         if (st.judulCatatanInput.isBlank()) {
@@ -110,17 +131,15 @@ class CatatanViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         val editItem = st.catatanDiedit
+        _uiState.update { it.copy(sedangMemuat = true, pesan = null) }
 
         viewModelScope.launch {
-            if (editItem == null) {
+            val result = if (editItem == null) {
                 repository.tambahCatatan(
                     mataKuliahId = st.matkulIdInput,
                     judul = st.judulCatatanInput.trim(),
                     isi = st.isiCatatanInput.trim()
                 )
-                _uiState.update {
-                    it.copy(judulCatatanInput = "", isiCatatanInput = "", pesan = "Catatan tersimpan ke Room (Tabel 2)")
-                }
             } else {
                 repository.ubahCatatan(
                     editItem.catatan.copy(
@@ -129,17 +148,36 @@ class CatatanViewModel(application: Application) : AndroidViewModel(application)
                         isi = st.isiCatatanInput.trim()
                     )
                 )
-                _uiState.update {
-                    it.copy(judulCatatanInput = "", isiCatatanInput = "", catatanDiedit = null, pesan = "Catatan diperbarui!")
-                }
+            }
+
+            _uiState.update { state ->
+                state.copy(
+                    sedangMemuat = false,
+                    judulCatatanInput = if (result.isSuccess) "" else state.judulCatatanInput,
+                    isiCatatanInput = if (result.isSuccess) "" else state.isiCatatanInput,
+                    catatanDiedit = if (result.isSuccess) null else state.catatanDiedit,
+                    pesan = result.fold(
+                        onSuccess = { if (editItem == null) "Catatan berhasil disimpan ke Supabase" else "Catatan berhasil diperbarui di Supabase" },
+                        onFailure = { it.message ?: "Gagal menyimpan catatan" }
+                    )
+                )
             }
         }
     }
 
     private fun hapusCatatan(id: Long) {
+        _uiState.update { it.copy(sedangMemuat = true, pesan = null) }
         viewModelScope.launch {
-            repository.hapusCatatan(id)
-            _uiState.update { it.copy(pesan = "Catatan dihapus dari Room") }
+            val result = repository.hapusCatatan(id)
+            _uiState.update { state ->
+                state.copy(
+                    sedangMemuat = false,
+                    pesan = result.fold(
+                        onSuccess = { "Catatan berhasil dihapus dari Supabase" },
+                        onFailure = { it.message ?: "Gagal menghapus catatan" }
+                    )
+                )
+            }
         }
     }
 
@@ -149,29 +187,45 @@ class CatatanViewModel(application: Application) : AndroidViewModel(application)
             _uiState.update { it.copy(pesan = "Nama mata kuliah tidak boleh kosong!") }
             return
         }
+        _uiState.update { it.copy(sedangMemuat = true, pesan = null) }
+
         viewModelScope.launch {
-            repository.tambahMataKuliah(
+            val result = repository.tambahMataKuliah(
                 nama = st.namaMatkulInput.trim(),
                 dosen = st.dosenInput.trim(),
                 ruangan = st.ruanganInput.trim(),
                 hariJam = st.hariJamInput.trim()
             )
-            _uiState.update {
-                it.copy(
-                    namaMatkulInput = "",
-                    dosenInput = "",
-                    ruanganInput = "",
-                    hariJamInput = "",
-                    pesan = "Mata kuliah tersimpan ke Room (Tabel 1)"
+
+            _uiState.update { state ->
+                state.copy(
+                    sedangMemuat = false,
+                    namaMatkulInput = if (result.isSuccess) "" else state.namaMatkulInput,
+                    dosenInput = if (result.isSuccess) "" else state.dosenInput,
+                    ruanganInput = if (result.isSuccess) "" else state.ruanganInput,
+                    hariJamInput = if (result.isSuccess) "" else state.hariJamInput,
+                    pesan = result.fold(
+                        onSuccess = { "Mata kuliah berhasil disimpan ke Supabase" },
+                        onFailure = { it.message ?: "Gagal menyimpan mata kuliah" }
+                    )
                 )
             }
         }
     }
 
     private fun hapusMataKuliah(id: Long) {
+        _uiState.update { it.copy(sedangMemuat = true, pesan = null) }
         viewModelScope.launch {
-            repository.hapusMataKuliah(id)
-            _uiState.update { it.copy(pesan = "Mata kuliah dihapus") }
+            val result = repository.hapusMataKuliah(id)
+            _uiState.update { state ->
+                state.copy(
+                    sedangMemuat = false,
+                    pesan = result.fold(
+                        onSuccess = { "Mata kuliah berhasil dihapus dari Supabase" },
+                        onFailure = { it.message ?: "Gagal menghapus mata kuliah" }
+                    )
+                )
+            }
         }
     }
 

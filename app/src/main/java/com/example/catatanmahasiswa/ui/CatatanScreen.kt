@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,18 +75,33 @@ fun CatatanContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Header Utama
-            val namaSapaan = if (state.namaMahasiswaTersimpan.isNotBlank()) state.namaMahasiswaTersimpan else "Mahasiswa"
-            Text(
-                text = "Catatan Kuliah - $namaSapaan",
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onBackground
-            )
+            // Header Utama + Tombol Sinkron
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val namaSapaan = if (state.namaMahasiswaTersimpan.isNotBlank()) state.namaMahasiswaTersimpan else "Mahasiswa"
+                Text(
+                    text = "Catatan Kuliah - $namaSapaan",
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedButton(
+                    onClick = { onEvent(CatatanEvent.SinkronApi) },
+                    enabled = !state.sedangMemuat
+                ) {
+                    Text("Sinkron", fontWeight = FontWeight.Bold)
+                }
+            }
 
             // Tab Navigation (3 Tab)
             val tabs = listOf("Catatan", "Mata Kuliah", "Pengaturan")
@@ -98,9 +115,15 @@ fun CatatanContent(
                 }
             }
 
-            // Pesan Notifikasi Notifikasi/Pesan Feedback
+            // Pesan Notifikasi / Feedback
             state.pesan?.let { msg ->
-                val gagal = msg.contains("kosong", ignoreCase = true) || msg.contains("Pilih", ignoreCase = true)
+                val gagal = msg.contains("kosong", ignoreCase = true) ||
+                        msg.contains("pilih", ignoreCase = true) ||
+                        msg.contains("gagal", ignoreCase = true) ||
+                        msg.contains("error", ignoreCase = true) ||
+                        msg.contains("koneksi", ignoreCase = true) ||
+                        msg.contains("timeout", ignoreCase = true)
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -168,9 +191,7 @@ private fun TabCatatan(
                     onValueChange = {},
                     readOnly = true,
                     label = { Text("Mata Kuliah *") },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { expanded = true },
+                    modifier = Modifier.fillMaxWidth(),
                     enabled = false,
                     colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                         disabledTextColor = MaterialTheme.colorScheme.onSurface,
@@ -218,12 +239,16 @@ private fun TabCatatan(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = { onEvent(CatatanEvent.SimpanCatatan) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    enabled = !state.sedangMemuat
                 ) {
                     Text(if (state.sedangMengeditCatatan) "Perbarui Catatan" else "Simpan Catatan", fontWeight = FontWeight.Bold)
                 }
                 if (state.sedangMengeditCatatan) {
-                    TextButton(onClick = { onEvent(CatatanEvent.BatalUbahCatatan) }) {
+                    TextButton(
+                        onClick = { onEvent(CatatanEvent.BatalUbahCatatan) },
+                        enabled = !state.sedangMemuat
+                    ) {
                         Text("Batal")
                     }
                 }
@@ -240,7 +265,7 @@ private fun TabCatatan(
         when {
             state.sedangMemuat -> CircularProgressIndicator()
             state.daftarCatatan.isEmpty() -> Text(
-                text = "Belum ada catatan kuliah tersimpan di Room Database.",
+                text = "Belum ada catatan kuliah tersimpan.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
@@ -301,7 +326,8 @@ private fun TabMataKuliah(
 
         Button(
             onClick = { onEvent(CatatanEvent.SimpanMataKuliah) },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.sedangMemuat
         ) {
             Text("Simpan Mata Kuliah (Tabel 1)", fontWeight = FontWeight.Bold)
         }
@@ -313,10 +339,10 @@ private fun TabMataKuliah(
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
         )
 
-        if (state.daftarMataKuliah.isEmpty()) {
-            Text("Belum ada mata kuliah tersimpan.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            state.daftarMataKuliah.forEach { mk ->
+        when {
+            state.sedangMemuat -> CircularProgressIndicator()
+            state.daftarMataKuliah.isEmpty() -> Text("Belum ada mata kuliah tersimpan.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> state.daftarMataKuliah.forEach { mk ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
@@ -328,17 +354,20 @@ private fun TabMataKuliah(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("${mk.namaMatkul}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(mk.namaMatkul, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                             if (mk.namaDosen.isNotBlank()) Text("Dosen: ${mk.namaDosen}", fontSize = 13.sp)
                             val infoLokasi = listOfNotNull(
-                                mk.ruangan.ifBlank { null }?.let { "$it" },
-                                mk.hariJam.ifBlank { null }?.let { "$it" }
+                                mk.ruangan.ifBlank { null },
+                                mk.hariJam.ifBlank { null }
                             ).joinToString("  •  ")
                             if (infoLokasi.isNotBlank()) {
                                 Text(infoLokasi, fontSize = 12.sp, color = IndigoPrimary)
                             }
                         }
-                        TextButton(onClick = { onEvent(CatatanEvent.HapusMataKuliah(mk.id)) }) {
+                        TextButton(
+                            onClick = { onEvent(CatatanEvent.HapusMataKuliah(mk.id)) },
+                            enabled = !state.sedangMemuat
+                        ) {
                             Text("Hapus", color = MaterialTheme.colorScheme.error)
                         }
                     }
@@ -399,7 +428,7 @@ private fun TabPengaturan(
 
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "ℹ️ Catatan: Nama Mahasiswa dan saklar saklar tampilan disimpan di DataStore, sedangkan Mata Kuliah & Catatan disimpan di Room Database.",
+                text = "ℹ️ Catatan: Nama Mahasiswa dan saklar tampilan disimpan di DataStore, sedangkan Mata Kuliah & Catatan disimpan di Room Database dan disinkronkan ke Supabase RESTful API.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -430,7 +459,7 @@ private fun KartuCatatanItem(
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = "${mk.namaMatkul}" + if (mk.namaDosen.isNotBlank()) " (${mk.namaDosen})" else "",
+                        text = mk.namaMatkul + if (mk.namaDosen.isNotBlank()) " (${mk.namaDosen})" else "",
                         color = IndigoPrimary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
@@ -474,12 +503,10 @@ private fun formatWaktu(epochMillis: Long): String {
 // PREVIEW
 // =====================================================================
 
-// ---------- Data contoh untuk preview ----------
-
 private val contohMatkul = listOf(
-    MataKuliah(id = 1, namaMatkul = "Pemrograman Mobile", namaDosen = "Pak fauzan", ruangan = "Lab 3", hariJam = "Senin 08:00"),
-    MataKuliah(id = 2, namaMatkul = "Basis Data", namaDosen = "Bu ika", ruangan = "R. 204", hariJam = "Selasa 10:00"),
-    MataKuliah(id = 3, namaMatkul = "Kecerdasan Buatan", namaDosen = "bu ade", ruangan = "305", hariJam = "7;50")
+    MataKuliah(id = 1, namaMatkul = "Pemrograman Mobile", namaDosen = "Pak Fauzan", ruangan = "Lab 3", hariJam = "Senin 08:00"),
+    MataKuliah(id = 2, namaMatkul = "Basis Data", namaDosen = "Bu Ika", ruangan = "R. 204", hariJam = "Selasa 10:00"),
+    MataKuliah(id = 3, namaMatkul = "Kecerdasan Buatan", namaDosen = "Bu Ade", ruangan = "305", hariJam = "07:50")
 )
 
 private val contohCatatan = listOf(
@@ -531,7 +558,7 @@ private fun Pratinjau(state: CatatanUiState) {
     }
 }
 
-@Preview(name = "1 Catatan - ada data", showBackground = true, widthDp = 360, heightDp = 780)
+@Preview(name = "1 Catatan", showBackground = true, widthDp = 360, heightDp = 780)
 @Composable
 fun PreviewCatatanAdaData() = Pratinjau(stateContoh())
 
